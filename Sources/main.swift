@@ -2,11 +2,30 @@ import Foundation
 
 let fileURL = URL(fileURLWithPath: "frases.txt")
 
+let maxPhraseLength = 500
+
+func readPhrasesFile() throws -> [String] {
+    let contents = try String(contentsOf: fileURL, encoding: .utf8)
+    return contents.components(separatedBy: .newlines).filter { !$0.isEmpty }
+}
+
+func writePhrasesFile(_ phrases: [String]) throws {
+    let contents = phrases.joined(separator: "\n") + "\n"
+    try contents.write(to: fileURL, atomically: true, encoding: .utf8)
+}
+
+/// Normalizes user input into a single-line phrase, rejecting empty,
+/// oversized or control-character-bearing values.
+func sanitizePhrase(_ input: String) -> String? {
+    let phrase = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !phrase.isEmpty, phrase.count <= maxPhraseLength else { return nil }
+    guard phrase.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return nil }
+    return phrase
+}
+
 func loadPhrases() -> [String] {
     do {
-        let contents = try String(contentsOf: fileURL)
-        let phrases = contents.components(separatedBy: .newlines).filter { !$0.isEmpty }
-        return phrases
+        return try readPhrasesFile()
     } catch {
         print("Erro ao carregar o arquivo de frases.")
         return []
@@ -18,54 +37,55 @@ func selectRandomPhrase(phrases: [String]) -> String? {
     return phrases.randomElement()
 }
 
-func addPhrase(phrase: String) {
+func addPhrase(phrase input: String) {
+    guard let phrase = sanitizePhrase(input) else {
+        print("Frase inválida: use uma única linha de texto com até \(maxPhraseLength) caracteres.")
+        return
+    }
+
     do {
-        let contents = try String(contentsOf: fileURL)
-        let phrases = contents.components(separatedBy: .newlines)
-        let testRepeatPhrase = phrases.filter{$0 == phrase || $0 == "\(phrase)\n"}.count
-        
-        if testRepeatPhrase > 0 {
+        var phrases = try readPhrasesFile()
+        guard !phrases.contains(phrase) else {
             print("Essa frase já existe, tente outra =)")
-        } else {
-            let updatedContents = "\(contents)\n\(phrase)"
-            try updatedContents.write(to: fileURL, atomically: true, encoding: .utf8)
-            print("Frase adicionada com sucesso!!")
+            return
         }
-        
+        phrases.append(phrase)
+        try writePhrasesFile(phrases)
+        print("Frase adicionada com sucesso!!")
     } catch {
         print("Erro ao adicionar nova frase!.")
     }
 }
 
-func removePhrase(phrase: String) {
+func removePhrase(phrase input: String) {
+    guard let phrase = sanitizePhrase(input) else {
+        print("Frase inválida: use uma única linha de texto com até \(maxPhraseLength) caracteres.")
+        return
+    }
+
     do {
-        var contents = try String(contentsOf: fileURL)
-        if contents.contains("\(phrase)\n") {
-            contents = contents.replacingOccurrences(of:"\(phrase)\n", with: "")
-        } else if contents.contains("\(phrase)") {
-            contents = contents.replacingOccurrences(of: "\(phrase)", with: "")
-        } else {
+        let phrases = try readPhrasesFile()
+        let remaining = phrases.filter { $0 != phrase }
+        guard remaining.count != phrases.count else {
             print("Essa frase não foi encontrada, verifique e tente novamente!")
             return
         }
-        try contents.write(to: fileURL, atomically: true, encoding: .utf8)
+        try writePhrasesFile(remaining)
         print("Frase removida com sucesso!")
     } catch {
         print("Erro ao remover frase!")
     }
 }
 
-func listFilteredPhrases(key: String) -> [String] {
+func listFilteredPhrases(key input: String) -> [String] {
+    let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !key.isEmpty else {
+        print("Digite uma palavra válida para buscar.")
+        return []
+    }
+
     do {
-        let contents = try String(contentsOf: fileURL)
-        let phrases = contents.components(separatedBy: .newlines)
-        var phraseWhithKey = [String]()
-        for phrase in phrases {
-            if phrase.contains(key) {
-                phraseWhithKey.append(phrase)
-            }
-        }
-        return phraseWhithKey
+        return try readPhrasesFile().filter { $0.localizedCaseInsensitiveContains(key) }
     } catch {
         print("Erro ao realizar ação.")
         return []

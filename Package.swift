@@ -8,8 +8,16 @@ let package = Package(
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
         // Targets can depend on other targets in this package and products from dependencies.
+        .target(
+            name: "RandonPharsesCore",
+            path: "Sources/RandonPharsesCore"),
         .executableTarget(
             name: "RandonPharses",
-            path: "Sources"),
+            dependencies: ["RandonPharsesCore"],
+            path: "Sources/RandonPharses"),
+        .testTarget(
+            name: "RandonPharsesCoreTests",
+            dependencies: ["RandonPharsesCore"],
+            path: "Tests/RandonPharsesCoreTests"),
     ]
 )
